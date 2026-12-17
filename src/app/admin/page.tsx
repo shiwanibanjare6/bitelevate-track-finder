@@ -4,6 +4,7 @@ import { Prisma, Status, Track } from "@prisma/client";
 import { db } from "@/lib/db";
 import { hasAdminSession } from "@/lib/admin-auth";
 import { updateApplicationStatus } from "./actions";
+import AdminHeader from "./admin-header";
 
 export const metadata: Metadata = { title: "Applications | BitElevate Admin", robots: { index: false, follow: false, noarchive: true } };
 const trackNames: Record<Track, string> = { FULLSTACK: "Full-Stack Web", UIUX: "UI/UX Design", PYTHON_AI: "Python & AI" };
@@ -18,7 +19,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const status = statuses.includes(params.status as Status) ? params.status as Status : undefined;
   const where: Prisma.ApplicantWhereInput = { ...(track ? { chosenTrack: track } : {}), ...(status ? { status } : {}) };
   const applicants = await db.applicant.findMany({ where, orderBy: { createdAt: "desc" }, select: { id: true, name: true, email: true, college: true, chosenTrack: true, recommendedTrack: true, matchScore: true, status: true, createdAt: true } });
-  return <main className="site-shell admin-shell"><header className="topbar"><div><p className="eyebrow">BIT ELEVATE · STAFF ACCESS</p><h1 className="admin-title">Applications</h1></div><form method="post" action="/api/admin/logout"><button className="button button-outline">Sign out</button></form></header>
+  return <main className="site-shell admin-shell"><AdminHeader />
     <section className="admin-content">
       {params.updated && <p className="admin-notice" role="status">Application status updated.</p>}{params.error && <p className="error-summary" role="alert">The status could not be updated. Please try again.</p>}
       <form className="admin-filters" method="get" action="/admin"><label className="field" htmlFor="filter-track">Track<select id="filter-track" name="track" defaultValue={track ?? ""}><option value="">All tracks</option>{tracks.map((value) => <option key={value} value={value}>{trackNames[value]}</option>)}</select></label><label className="field" htmlFor="filter-status">Status<select id="filter-status" name="status" defaultValue={status ?? ""}><option value="">All statuses</option>{statuses.map((value) => <option key={value} value={value}>{statusNames[value]}</option>)}</select></label><button className="button button-dark">Filter</button><a className="text-button" href="/admin">Clear filters</a></form>
