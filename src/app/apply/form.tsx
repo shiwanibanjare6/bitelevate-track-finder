@@ -62,7 +62,7 @@ export default function ApplicationForm({ answers, recommendedTrack, initialTrac
         else setSummary([data.error ?? "Please check your details and try again."]);
         setBusy(false); return;
       }
-      router.push("/apply/success");
+      router.push(`/apply/success?ref=${encodeURIComponent(data.referenceCode)}`);
     } catch { setSummary(["We could not send your application. Check your connection and try again."]); setBusy(false); }
   }
   const errorProps = (key: string) => ({ "aria-invalid": errors[key] ? true : undefined, "aria-describedby": errors[key] ? `${key}-error` : undefined });

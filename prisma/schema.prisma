@@ -25,6 +25,7 @@ model Applicant {
   id               String   @id @default(uuid())
   name             String
   email            String   @unique
+  referenceCode    String?  @unique
   phone            String?
   college          String
   gradYear         Int

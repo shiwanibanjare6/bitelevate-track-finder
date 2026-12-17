@@ -4,6 +4,8 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { scoreQuiz, type QuizAnswer } from "@/lib/scoring";
 import { tracks } from "@/lib/quiz-config";
+import { rateLimit } from "@/lib/rate-limit";
+import { generateReferenceCode } from "@/lib/reference-code";
 
 const answerSchema = z.array(z.object({ questionId: z.string().min(1).max(40), optionId: z.string().min(1).max(40) }).strict()).length(5);
 const fieldMessages: Record<string, string> = {
@@ -28,21 +30,10 @@ const applicationSchema = z.object({
 
 const WINDOW_MS = 10 * 60 * 1000;
 const MAX_REQUESTS = 5;
-const attempts = new Map<string, { count: number; resetAt: number }>();
-
-function rateLimit(key: string) {
-  const now = Date.now();
-  for (const [entryKey, entry] of attempts) if (entry.resetAt <= now) attempts.delete(entryKey);
-  const current = attempts.get(key);
-  if (!current || current.resetAt <= now) { attempts.set(key, { count: 1, resetAt: now + WINDOW_MS }); return true; }
-  if (current.count >= MAX_REQUESTS) return false;
-  current.count += 1;
-  return true;
-}
 
 export async function POST(request: NextRequest) {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-  if (!rateLimit(ip)) return NextResponse.json({ error: "Too many applications. Please try again in a few minutes." }, { status: 429 });
+  if (!rateLimit(`applications:${ip}`, MAX_REQUESTS, WINDOW_MS)) return NextResponse.json({ error: "Too many applications. Please try again in a few minutes." }, { status: 429 });
 
   let raw: unknown;
   try { raw = await request.json(); } catch { return NextResponse.json({ error: "Please send a valid application." }, { status: 400 }); }
@@ -58,17 +49,29 @@ export async function POST(request: NextRequest) {
   try { result = scoreQuiz(parsed.data.answers as QuizAnswer[]); }
   catch { return NextResponse.json({ error: "Your quiz answers are invalid. Please retake the quiz." }, { status: 400 }); }
 
-  try {
-    const applicant = await db.applicant.create({ data: {
-      name: parsed.data.name, email: parsed.data.email, phone: parsed.data.phone, college: parsed.data.college,
-      gradYear: parsed.data.gradYear, githubUrl: parsed.data.githubUrl, hoursPerWeek: parsed.data.hoursPerWeek,
-      motivation: parsed.data.motivation, recommendedTrack: result.recommended, chosenTrack: parsed.data.chosenTrack,
-      matchScore: result.matchPercent, quizAnswers: parsed.data.answers,
-    }, select: { id: true } });
-    return NextResponse.json({ ok: true, id: applicant.id }, { status: 201 });
-  } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return NextResponse.json({ error: "An application with this email already exists." }, { status: 409 });
-    console.error("Application could not be saved", error);
-    return NextResponse.json({ error: "We could not save your application right now. Please try again." }, { status: 500 });
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const referenceCode = generateReferenceCode();
+    try {
+      const applicant = await db.applicant.create({ data: {
+        name: parsed.data.name, email: parsed.data.email, referenceCode, phone: parsed.data.phone, college: parsed.data.college,
+        gradYear: parsed.data.gradYear, githubUrl: parsed.data.githubUrl, hoursPerWeek: parsed.data.hoursPerWeek,
+        motivation: parsed.data.motivation, recommendedTrack: result.recommended, chosenTrack: parsed.data.chosenTrack,
+        matchScore: result.matchPercent, quizAnswers: parsed.data.answers,
+      }, select: { id: true } });
+      return NextResponse.json({ ok: true, id: applicant.id, referenceCode }, { status: 201 });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        const target = String(error.meta?.target ?? "");
+        if (target.includes("referenceCode")) continue;
+        if (target.includes("email")) return NextResponse.json({ error: "An application with this email already exists." }, { status: 409 });
+        const existingEmail = await db.applicant.findUnique({ where: { email: parsed.data.email }, select: { id: true } });
+        if (existingEmail) return NextResponse.json({ error: "An application with this email already exists." }, { status: 409 });
+        continue;
+      }
+      console.error("Application could not be saved", error);
+      return NextResponse.json({ error: "We could not save your application right now. Please try again." }, { status: 500 });
+    }
   }
+  console.error("Could not allocate a unique application reference code");
+  return NextResponse.json({ error: "We could not save your application right now. Please try again." }, { status: 500 });
 }
