@@ -14,6 +14,6 @@ export default function Home() {
       <aside className="hero-card"><span className="card-stamp">BE / 2026</span><div className="orb" aria-hidden="true"><span>✳</span></div><p className="card-caption">Curiosity is a<br />great place to start.</p><span className="card-index">01 — 03</span></aside>
     </section>
     <section className="tracks-section"><div className="section-heading"><p className="eyebrow">THREE WAYS TO GROW</p><h2>Where could you go?</h2></div><div className="track-grid">{tracks.map((track) => <article className="track-card" key={track.number}><span>{track.number}</span><h3>{track.title}</h3><p>{track.text}</p></article>)}</div></section>
-    <footer className="footer"><span>BitElevate · Learn by building</span><span>Made for what’s next.</span></footer>
+    <footer className="footer"><span>BitElevate · Learn by building</span><span>Made for what’s next.</span><Link className="admin-footer-link" href="/admin/login">Admin</Link></footer>
   </main>;
 }
