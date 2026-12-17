@@ -6,6 +6,12 @@ import { scoreQuiz, type QuizAnswer } from "@/lib/scoring";
 import { tracks } from "@/lib/quiz-config";
 
 const answerSchema = z.array(z.object({ questionId: z.string().min(1).max(40), optionId: z.string().min(1).max(40) }).strict()).length(5);
+const fieldMessages: Record<string, string> = {
+  name: "Error: Enter your name (at least 2 characters).", email: "Error: Enter a valid email address.",
+  phone: "Error: Enter a phone number with at most 40 characters.", college: "Error: Enter your college or university (at least 2 characters).",
+  gradYear: "Error: Enter a graduation year from 2000 to 2100.", hoursPerWeek: "Error: Enter 1 to 80 available hours per week.",
+  githubUrl: "Error: Enter a valid portfolio URL.", chosenTrack: "Error: Choose an internship track.", motivation: "Error: Keep your response to 2,000 characters or fewer.",
+};
 const applicationSchema = z.object({
   name: z.string().trim().min(2).max(100),
   email: z.string().trim().email().max(254).transform((value) => value.toLowerCase()),
@@ -41,7 +47,11 @@ export async function POST(request: NextRequest) {
   let raw: unknown;
   try { raw = await request.json(); } catch { return NextResponse.json({ error: "Please send a valid application." }, { status: 400 }); }
   const parsed = applicationSchema.safeParse(raw);
-  if (!parsed.success) return NextResponse.json({ error: "Check the application fields and try again.", issues: parsed.error.flatten().fieldErrors }, { status: 400 });
+  if (!parsed.success) {
+    const fields = parsed.error.flatten().fieldErrors;
+    const errors = Object.fromEntries(Object.keys(fields).filter((key) => key in fieldMessages).map((key) => [key, fieldMessages[key]]));
+    return NextResponse.json({ error: "Check the application fields and try again.", errors }, { status: 400 });
+  }
   if (parsed.data.website) return NextResponse.json({ ok: true });
 
   let result;

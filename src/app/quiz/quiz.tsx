@@ -9,9 +9,14 @@ export default function Quiz({ questions }: { questions: readonly QuizQuestion[]
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<QuizAnswer[]>([]);
   const [complete, setComplete] = useState(false);
+  const [error, setError] = useState("");
   const question = questions[step];
   const selected = answers.find((answer) => answer.questionId === question.id)?.optionId;
-  const choose = (optionId: string) => setAnswers((current) => [...current.filter((a) => a.questionId !== question.id), { questionId: question.id, optionId }]);
+  const choose = (optionId: string) => { setError(""); setAnswers((current) => [...current.filter((a) => a.questionId !== question.id), { questionId: question.id, optionId }]); };
+  const advance = (last: boolean) => {
+    if (!selected) { setError("Error: Choose an answer to continue."); document.getElementById(`${question.id}-${question.options[0].id}`)?.focus(); return; }
+    setError(""); if (last) setComplete(true); else setStep(step + 1);
+  };
   const applyUrl = complete ? `/apply?answers=${encodeURIComponent(JSON.stringify(answers))}&track=${scoreQuiz(answers).recommended}` : "#";
 
   return <section className="quiz-wrap" aria-live="polite">
@@ -19,8 +24,9 @@ export default function Quiz({ questions }: { questions: readonly QuizQuestion[]
       <div className="quiz-topline"><span>YOUR TRACK FINDER</span><span>0{step + 1} / 0{questions.length}</span></div>
       <div className="progress" role="progressbar" aria-label="Quiz progress" aria-valuenow={step + 1} aria-valuemin={1} aria-valuemax={questions.length}><span style={{ width: `${((step + 1) / questions.length) * 100}%` }} /></div>
       <p className="eyebrow">QUESTION 0{step + 1}</p><h1>{question.prompt}</h1>
-      <div className="quiz-options" role="radiogroup" aria-label={question.prompt}>{question.options.map((option) => <label className="quiz-option" key={option.id}><input type="radio" name={question.id} value={option.id} checked={selected === option.id} onChange={() => choose(option.id)} /><span>{option.label}</span></label>)}</div>
-      <div className="quiz-controls">{step > 0 ? <button type="button" className="text-button" onClick={() => setStep(step - 1)}>← Back</button> : <Link className="text-button" href="/">Exit quiz</Link>}{step < questions.length - 1 ? <button type="button" className="button button-dark" disabled={!selected} onClick={() => setStep(step + 1)}>Next <span aria-hidden="true">→</span></button> : <button type="button" className="button button-dark" disabled={!selected} onClick={() => setComplete(true)}>See my result <span aria-hidden="true">→</span></button>}</div>
+      <div className="quiz-options" role="radiogroup" aria-label={question.prompt} aria-invalid={error ? true : undefined} aria-describedby={error ? "quiz-answer-error" : undefined}>{question.options.map((option) => <label className="quiz-option" key={option.id}><input id={`${question.id}-${option.id}`} type="radio" name={question.id} value={option.id} checked={selected === option.id} aria-describedby={error ? "quiz-answer-error" : undefined} onChange={() => choose(option.id)} /><span>{option.label}</span></label>)}</div>
+      {error && <p id="quiz-answer-error" role="alert" className="field-error">{error}</p>}
+      <div className="quiz-controls">{step > 0 ? <button type="button" className="text-button" onClick={() => { setError(""); setStep(step - 1); }}>← Back</button> : <Link className="text-button" href="/">Exit quiz</Link>}<button type="button" className="button button-dark" onClick={() => advance(step === questions.length - 1)}>{step < questions.length - 1 ? "Next" : "See my result"} <span aria-hidden="true">→</span></button></div>
     </> : <Result answers={answers} applyUrl={applyUrl} onRestart={() => { setStep(0); setAnswers([]); setComplete(false); }} />}
   </section>;
 }
