@@ -1,0 +1,43 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Track {
+  FULLSTACK
+  UIUX
+  PYTHON_AI
+}
+
+enum Status {
+  NEW
+  REVIEWED
+  SHORTLISTED
+  REJECTED
+}
+
+model Applicant {
+  id               String   @id @default(uuid())
+  name             String
+  email            String   @unique
+  phone            String?
+  college          String
+  gradYear         Int
+  githubUrl        String?
+  hoursPerWeek     Int
+  motivation       String?
+  recommendedTrack Track
+  chosenTrack      Track
+  matchScore       Int
+  quizAnswers      Json
+  status           Status   @default(NEW)
+  notes            String?
+  createdAt        DateTime @default(now())
+
+  @@index([chosenTrack, status])
+}
