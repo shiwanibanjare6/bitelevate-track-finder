@@ -181,7 +181,7 @@ Layout shift (CLS) was 0 on all four runs, and Agentic Browsing was 2/2. I did n
 
 - Audit first (Lighthouse on three pages, mobile and desktop), then picked the problem, then built in small steps with one commit per step: project setup, database, quiz scoring with tests, quiz and landing UI, application API, apply form, form error handling, admin area, reference code and status lookup, and docs. See the commit history on GitHub.
 - Checks before the last feature commit: ESLint passed, 11 unit tests passed (9 for scoring, 2 for reference codes), and the production build succeeded.
-- I used AI coding tools (Codex and Claude) to help plan and write code. I reviewed the output, ran the checks, and tested the app by hand: apply, duplicate email, field errors, status lookup, admin login, status change and sign out.
+- I took help of AI coding tools to write code. I reviewed the output, ran the checks, and tested the app by hand: apply, duplicate email, field errors, status lookup, admin login, status change and sign out.
 - I ran the database migration myself against the Neon database.
 
 ## 10. Limitations
